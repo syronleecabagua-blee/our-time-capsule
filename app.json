@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "MemoryCapsule",
+    "slug": "memory-capsule",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.memorycapsule.app"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow MemoryCapsule to select photos for your capsules."
+        }
+      ]
+    ]
+  }
+}

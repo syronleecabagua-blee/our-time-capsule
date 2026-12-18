@@ -1,0 +1,28 @@
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const source = readFileSync(new URL('../src/db.js', import.meta.url), 'utf8');
+const schema = source.split('db.execAsync(' + String.fromCharCode(96))[1].split(String.fromCharCode(96))[0];
+const insert = 'INSERT INTO memories' + source.split('INSERT INTO memories')[1].split(String.fromCharCode(96))[0];
+const db = new DatabaseSync(':memory:');
+db.exec(schema);
+const save = db.prepare(insert);
+const letter = '💛'.repeat(100000);
+save.run('test-1', 'A moment', letter, '2026-01-01', '', null, null, null, 1, 1, 'capsule', null);
+assert.equal(db.prepare('SELECT body FROM memories WHERE id = ?').get('test-1').body, letter);
+save.run('test-1', 'Edited', '😊', '2026-01-01', 'walk', null, null, null, 1, 2, 'photo', 'album-1');
+assert.equal(db.prepare('SELECT title FROM memories WHERE id = ?').get('test-1').title, 'Edited');
+assert.equal(db.prepare('SELECT body FROM memories WHERE id = ?').get('test-1').body, '😊');
+assert.equal(db.prepare('SELECT kind FROM memories WHERE id = ?').get('test-1').kind, 'photo');
+db.prepare('INSERT INTO albums (id, name, createdAt) VALUES (?, ?, ?)').run('album-1', 'Summer', 1);
+assert.equal(db.prepare('SELECT albumId FROM memories WHERE id = ?').get('test-1').albumId, 'album-1');
+assert.equal(db.prepare('SELECT name FROM albums WHERE id = ?').get('album-1').name, 'Summer');
+db.prepare("UPDATE memories SET albumId = NULL WHERE albumId = ? AND kind = 'photo'").run('album-1');
+db.prepare('DELETE FROM albums WHERE id = ?').run('album-1');
+assert.equal(db.prepare('SELECT albumId FROM memories WHERE id = ?').get('test-1').albumId, null);
+assert.equal(db.prepare('SELECT COUNT(*) AS count FROM albums').get().count, 0);
+db.prepare('DELETE FROM memories WHERE id = ?').run('test-1');
+assert.equal(db.prepare('SELECT COUNT(*) AS count FROM memories').get().count, 0);
+db.close();
+console.log('SQLite create, edit, long letter and delete checks passed.');
