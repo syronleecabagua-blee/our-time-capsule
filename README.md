@@ -53,3 +53,13 @@ Download the APK from the build link when it finishes. Free builds have quotas.
 Photos are copied into the app’s local document storage. Keep the original photos or another backup if you need them after uninstalling or clearing app data.
 
 The Photos tab contains only independent photo uploads. Photos attached to capsules remain with their capsules. Older records without a collection type remain in Timeline after the database update.
+
+## Anniversary and monthsary
+
+Set your relationship start date on Timeline. The counter shows elapsed years, months and days, total days together, and the next monthly and yearly milestones. For shorter months, a date such as the 31st uses the last day of that month.
+
+## Local backup
+
+Open Local Backup & Restore on Timeline. Export a JSON backup and save it using the phone share menu. The file includes photos, albums, capsules, letters and the anniversary date. It contains readable personal content, so keep it in a private location.
+
+To restore, choose the backup file. Existing records with matching IDs are kept; new records are added. The current anniversary date is kept if one is already set. Large libraries may require more memory and storage.

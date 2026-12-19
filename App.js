@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView,
-  StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions,
+  Share, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import CapsuleStrip from './src/CapsuleStrip';
-import { createAlbum, deleteAlbum, deleteMemory, listAlbums, listMemories, saveMemory } from './src/db';
+import { createAlbum, deleteAlbum, deleteMemory, getSetting, listAlbums, listMemories, saveMemory, setSetting } from './src/db';
+import { localDate, parseDay, relationshipCount } from './src/anniversary';
+import { chooseBackup, exportBackup, restoreBackup } from './src/backup';
 import { preservePhoto, removePhoto } from './src/photos';
 
 const C = {
@@ -129,6 +131,15 @@ function Main() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [albumDialog, setAlbumDialog] = useState(false);
   const [albumName, setAlbumName] = useState('');
+  const [anniversary, setAnniversary] = useState(null);
+  const [anniversaryInput, setAnniversaryInput] = useState('');
+  const [anniversaryDialog, setAnniversaryDialog] = useState(false);
+  const [backupDialog, setBackupDialog] = useState(false);
+  const [currentDay, setCurrentDay] = useState(localDate());
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentDay(localDate()), 60000);
+    return () => clearInterval(timer);
+  }, []);
   const [editorMode, setEditorMode] = useState('capsule');
   const [items, setItems] = useState([]);
   const [ready, setReady] = useState(false);
@@ -143,7 +154,8 @@ function Main() {
   const [busy, setBusy] = useState(false);
   const [stripVisible, setStripVisible] = useState(false);
   const reload = useCallback(async () => {
-    const [rows, folders] = await Promise.all([listMemories(), listAlbums()]);
+    const [rows, folders, savedDate] = await Promise.all([listMemories(), listAlbums(), getSetting("anniversaryDate")]);
+    setAnniversary(savedDate);
     setItems(rows);
     setAlbums(folders);
     setError('');
@@ -152,6 +164,48 @@ function Main() {
   useEffect(() => {
     reload().catch(() => { setError('Local storage could not be opened. Please restart the app.'); });
   }, [reload]);
+  async function saveAnniversary() {
+    const value = anniversaryInput.trim();
+    if (!parseDay(value) || value > localDate()) {
+      Alert.alert('Check the date', 'Enter a valid past or current date in YYYY-MM-DD format.');
+      return;
+    }
+    try {
+      await setSetting('anniversaryDate', value);
+      setAnniversary(value);
+      setAnniversaryDialog(false);
+    } catch { Alert.alert('Could not save date', 'Please try again.'); }
+  }
+  async function runExport() {
+    if (busy) return;
+    setBusy(true);
+    try { await exportBackup(); }
+    catch { Alert.alert('Backup could not be exported', 'Check available storage and try again.'); }
+    finally { setBusy(false); }
+  }
+  async function requestRestore() {
+    if (busy) return;
+    try {
+      const data = await chooseBackup();
+      if (!data) return;
+      Alert.alert('Restore backup?', 'Add ' + data.memories.length + ' saved items and ' + data.albums.length + ' albums? Existing items with the same ID will be kept.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Restore', onPress: async () => {
+          setBusy(true);
+          try {
+            const count = await restoreBackup(data);
+            await reload();
+            setAnniversary(await getSetting('anniversaryDate'));
+            setBackupDialog(false);
+            Alert.alert('Backup restored', count + ' new items added.');
+          } catch {
+            try { await reload(); } catch {}
+            Alert.alert('Restore stopped', 'Some items may have been added. You can retry the same backup safely.');
+          } finally { setBusy(false); }
+        } },
+      ]);
+    } catch { Alert.alert('Could not open backup', 'Choose a valid MemoryCapsule backup file.'); }
+  }
   function openEditor(m = null, mode = "capsule") {
     setEditorMode(m?.kind ?? mode);
     setEditing(m);
@@ -269,6 +323,11 @@ function Main() {
       Alert.alert('Could not save', 'Check available device storage and try again.');
     } finally { setBusy(false); }
   }
+  async function shareLetter(letter) {
+    const message = [letter.title, letter.momentDate, letter.body, letter.tags].filter(Boolean).join("\n\n");
+    try { await Share.share({ message }); }
+    catch { Alert.alert("Could not share letter", "Please try again."); }
+  }
   function confirmDelete(m) {
     Alert.alert(m.kind === 'photo' ? 'Remove this photo?' : m.kind === 'letter' ? 'Remove this letter?' : 'Remove this capsule?', 'This removes the saved item from this device.', [
       { text: 'Keep', style: 'cancel' },
@@ -282,13 +341,14 @@ function Main() {
       } },
     ]);
   }
+  const anniversaryStats = relationshipCount(anniversary, currentDay);
   const capsuleCount = items.filter(m => !m.kind || m.kind === 'capsule').length;
   const visibleItems = items.filter(m => collection === 'Photos' ? m.kind === 'photo' && (m.albumId ?? null) === (activeAlbum?.id ?? null) : collection === 'Letters' ? m.kind === 'letter' : !m.kind || m.kind === 'capsule');
   function card(m) {
     return <Pressable key={m.id} accessibilityRole="button" onPress={() => { setSelected(m); setScreen('detail'); }} style={s.card}>
       <Text style={s.eyebrow}>{m.momentDate}  /  {m.kind === 'photo' ? 'PHOTO' : m.kind === 'letter' ? 'LETTER' : 'CAPSULE'}</Text>
       {collection === "Timeline" && m.photoUri ? <FramedPhoto uri={m.photoUri} width={m.photoWidth} height={m.photoHeight} /> : null}
-      <Text style={s.cardTitle}>{m.title || 'Untitled moment'}</Text>
+      <Text style={s.cardTitle}>{m.title || (m.kind === "letter" ? "Untitled letter" : "Untitled moment")}</Text>
       {collection !== "Photos" && m.body ? <Text numberOfLines={4} style={s.body}>{m.body}</Text> : null}
       {m.tags ? <Text style={s.tag}>{m.tags}</Text> : null}
       <Text style={s.link}>OPEN {m.kind === "photo" ? "PHOTO" : m.kind === "letter" ? "LETTER" : "CAPSULE"} →</Text>
@@ -304,13 +364,30 @@ function Main() {
     {screen === 'timeline' && <>
       <ScrollView contentContainerStyle={[s.content, collection === "Photos" && { paddingBottom: 110 }]}>
         <View style={s.hero}>
-          <View style={s.heroTop}><Text style={s.eyebrow}>{collection === "Photos" ? "PHOTO LIBRARY" : "TIME CAPSULE"}</Text><Pixel name="capsule" size={width > 360 ? 5 : 4} /></View>
+          <View style={s.heroTop}><Text style={s.eyebrow}>{collection === "Photos" ? "PHOTO LIBRARY" : collection === "Letters" ? "LETTER COLLECTION" : "TIME CAPSULE"}</Text><Pixel name={collection === "Letters" ? "letter" : "capsule"} size={width > 360 ? 5 : 4} /></View>
           <Text style={s.heroTitle}>{collection === "Photos" ? (activeAlbum?.name || "Photo Library") : collection === "Letters" ? "Our Letters" : "Our Timeline"}</Text>
-          <Text style={s.body}>{collection === "Photos" ? "Your saved photos and albums." : "A collection of moments worth keeping."}</Text>
+          <Text style={s.body}>{collection === "Photos" ? "Your saved photos and albums." : collection === "Letters" ? "Your own collection of heartfelt words." : "A collection of moments worth keeping."}</Text>
           {collection === "Photos" ? <View style={s.heroInset}>
             <Text style={s.cardTitle}>{items.filter(m => m.kind === "photo" && (!activeAlbum || m.albumId === activeAlbum.id)).length} {items.filter(m => m.kind === "photo" && (!activeAlbum || m.albumId === activeAlbum.id)).length === 1 ? "photo" : "photos"}</Text>
-          </View> : <View style={s.heroInset}><Text style={s.eyebrow}>✦ PRESERVED MOMENTS</Text><Text style={s.cardTitle}>{capsuleCount} {capsuleCount === 1 ? "capsule" : "capsules"}</Text></View>}
+          </View> : collection === "Letters" ? <View style={s.heroInset}><Text style={s.cardTitle}>{items.filter(m => m.kind === "letter").length} {items.filter(m => m.kind === "letter").length === 1 ? "letter" : "letters"}</Text></View> : <View style={s.heroInset}><Text style={s.eyebrow}>✦ PRESERVED MOMENTS</Text><Text style={s.cardTitle}>{capsuleCount} {capsuleCount === 1 ? "capsule" : "capsules"}</Text></View>}
         </View>
+        {collection === 'Timeline' && <View style={s.anniversaryCard}>
+          <View style={s.albumActions}>
+            <Text style={s.eyebrow}>♥ ANNIVERSARY COUNTER</Text>
+            <Pressable onPress={() => { setAnniversaryInput(anniversary || localDate()); setAnniversaryDialog(true); }}>
+              <Text style={s.link}>{anniversary ? 'CHANGE DATE' : 'SET DATE'}</Text>
+            </Pressable>
+          </View>
+          {anniversaryStats ? <>
+            <Text style={s.cardTitle}>{anniversaryStats.years}y · {anniversaryStats.months}m · {anniversaryStats.days}d</Text>
+            <Text style={s.body}>{anniversaryStats.totalDays} days together</Text>
+            <Text style={s.tag}>{anniversaryStats.daysToAnniversary === 0 ? 'Anniversary today!' : anniversaryStats.daysToNext === 0 ? 'Monthsary today!' : 'Next monthsary: ' + anniversaryStats.nextDate + ' · ' + anniversaryStats.daysToNext + ' days'}</Text>
+            <Text style={s.tag}>Next anniversary: {anniversaryStats.nextAnniversary} · {anniversaryStats.daysToAnniversary} days</Text>
+          </> : <Text style={s.body}>Set your special date to count your monthsaries and anniversaries.</Text>}
+        </View>}
+        {collection === 'Timeline' && <Pressable onPress={() => setBackupDialog(true)} style={s.backupLink}>
+          <Text style={s.link}>▣ LOCAL BACKUP & RESTORE →</Text>
+        </Pressable>}
         {collection === 'Letters'
           ? <Button label="＋ WRITE A LETTER" onPress={() => openEditor(null, 'letter')} tone={C.lilac} disabled={!ready} />
           : collection === 'Timeline'
@@ -378,17 +455,17 @@ function Main() {
       </ScrollView>
     </KeyboardAvoidingView>}
     {screen === 'detail' && selected && <ScrollView contentContainerStyle={s.content}>
-      <Pressable onPress={() => setScreen('timeline')}><Text style={s.link}>← TIMELINE</Text></Pressable>
+      <Pressable onPress={() => setScreen('timeline')}><Text style={s.link}>← {collection.toUpperCase()}</Text></Pressable>
       {selected.kind === 'photo' ? <View style={s.plainPhotoDetail}>
         {selected.photoUri ? <Photo uri={selected.photoUri} width={selected.photoWidth} height={selected.photoHeight} /> : null}
       </View> : <View style={s.card}>
         <Text style={s.eyebrow}>{selected.momentDate} / {selected.kind === 'photo' ? 'PHOTO' : selected.kind === 'letter' ? 'LETTER' : 'CAPSULE'}</Text>
-        <Text style={s.heroTitle}>{selected.title || 'Untitled moment'}</Text>
+        <Text style={s.heroTitle}>{selected.title || (selected.kind === 'letter' ? 'Untitled letter' : 'Untitled moment')}</Text>
         {selected.photoUri ? <FramedPhoto uri={selected.photoUri} width={selected.photoWidth} height={selected.photoHeight} /> : null}
         {selected.tags ? <Text style={s.tag}>{selected.tags}</Text> : null}
         <Text selectable style={s.body}>{selected.body}</Text>
       </View>}
-      {selected.kind !== "photo" && <Button label="SHARE PHOTO STRIP" onPress={() => setStripVisible(true)} tone={C.mint} />}
+      {selected.kind === "letter" ? <Button label="SHARE LETTER" onPress={() => shareLetter(selected)} tone={C.mint} /> : selected.kind !== "photo" && <Button label="SHARE PHOTO STRIP" onPress={() => setStripVisible(true)} tone={C.mint} />}
       {selected.kind !== "photo" && <Button label={selected.kind === "letter" ? "EDIT LETTER" : "EDIT CAPSULE"} onPress={() => openEditor(selected)} tone={C.lilac} />}
       <Button label={selected.kind === "photo" ? "REMOVE PHOTO" : selected.kind === "letter" ? "REMOVE LETTER" : "REMOVE CAPSULE"} onPress={() => confirmDelete(selected)} />
     </ScrollView>}
@@ -406,6 +483,25 @@ function Main() {
         <Text style={s.plusText}>{menuOpen ? '×' : '+'}</Text>
       </Pressable>
     </View>}
+    <Modal visible={anniversaryDialog} transparent animationType="fade" onRequestClose={() => setAnniversaryDialog(false)}>
+      <View style={s.dialogBackdrop}><View style={s.dialog}>
+        <Text style={s.heroTitle}>Your special date</Text>
+        <Text style={s.body}>Enter the date your relationship began.</Text>
+        <TextInput style={s.input} value={anniversaryInput} onChangeText={setAnniversaryInput} placeholder="YYYY-MM-DD" autoCapitalize="none" placeholderTextColor={C.muted} />
+        <Button label="SAVE DATE" onPress={saveAnniversary} tone={C.pink} />
+        <Pressable onPress={() => setAnniversaryDialog(false)}><Text style={s.link}>CANCEL</Text></Pressable>
+      </View></View>
+    </Modal>
+    <Modal visible={backupDialog} transparent animationType="fade" onRequestClose={() => setBackupDialog(false)}>
+      <View style={s.dialogBackdrop}><View style={s.dialog}>
+        <Text style={s.heroTitle}>Local Backup</Text>
+        <Text style={s.body}>Export your capsules, photos, albums, letters and anniversary date to a file. Save it somewhere you can access later.</Text>
+        <Text style={s.tag}>Backup files contain your private photos and letters in readable form. Choose where to store them carefully.</Text>
+        <Button label={busy ? "WORKING…" : "EXPORT BACKUP"} onPress={runExport} disabled={busy} tone={C.pink} />
+        <Button label="RESTORE BACKUP" onPress={requestRestore} disabled={busy} tone={C.lilac} />
+        <Pressable onPress={() => setBackupDialog(false)}><Text style={s.link}>CLOSE</Text></Pressable>
+      </View></View>
+    </Modal>
     <Modal visible={albumDialog} transparent animationType="fade" onRequestClose={() => setAlbumDialog(false)}>
       <View style={s.dialogBackdrop}><View style={s.dialog}>
         <Pixel name="folder" size={4} />
@@ -429,6 +525,8 @@ const s = StyleSheet.create({
   plusText: { fontFamily: 'monospace', fontSize: 34, fontWeight: '800', color: '#80576B', lineHeight: 40 },
   floatingMenu: { backgroundColor: C.paper, borderWidth: 2, borderColor: '#A5798B', padding: 6, gap: 4 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#F8DCE6', padding: 12 },
+  anniversaryCard: { backgroundColor: "#FCE3E9", borderWidth: 2, borderColor: "#DDB8C5", padding: 14, gap: 6 },
+  backupLink: { alignSelf: "flex-start" },
   albumActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   albumGrid: { flexDirection: "row", flexWrap: "wrap" },
   folderTile: { width: "50%", alignItems: "center", gap: 6, padding: 6 },

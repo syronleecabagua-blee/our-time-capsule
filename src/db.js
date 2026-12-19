@@ -21,6 +21,7 @@ export function getDatabase() {
           createdAt INTEGER NOT NULL,
           updatedAt INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS albums (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, createdAt INTEGER NOT NULL);
       `);
       const columns = await db.getAllAsync("PRAGMA table_info(memories)");
@@ -85,4 +86,15 @@ export async function deleteAlbum(id) {
     await tx.runAsync("UPDATE memories SET albumId = NULL WHERE albumId = ? AND kind = 'photo'", id);
     await tx.runAsync("DELETE FROM albums WHERE id = ?", id);
   });
+}
+
+export async function getSetting(key) {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync("SELECT value FROM settings WHERE key = ?", key);
+  return row?.value ?? null;
+}
+export async function setSetting(key, value) {
+  const db = await getDatabase();
+  if (value == null) await db.runAsync("DELETE FROM settings WHERE key = ?", key);
+  else await db.runAsync("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
 }
