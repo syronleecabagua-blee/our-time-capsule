@@ -36,8 +36,7 @@ export async function chooseBackup() {
   if (data?.format !== 'memorycapsule-backup' || data.version !== 1 ||
       !Array.isArray(data.memories) || !Array.isArray(data.albums) ||
       !data.memories.every(m => m && typeof m.id === 'string' && typeof m.title === 'string' &&
-        typeof m.body === 'string' && typeof m.momentDate === 'string' && typeof m.tags === 'string' &&
-        (m.kind !== 'timecapsule' || !!parseDay(m.unlockDate))) ||
+        typeof m.body === 'string' && typeof m.momentDate === 'string' && typeof m.tags === 'string') ||
       !data.albums.every(a => a && typeof a.id === 'string' && typeof a.name === 'string')) {
     throw new Error('Unrecognized backup');
   }
@@ -75,7 +74,7 @@ export async function restoreBackup(data) {
       uri = await restorePhoto(record.photo);
       await saveMemory({
         id: record.id, title: record.title, body: record.body, momentDate: record.momentDate, tags: record.tags,
-        kind: ['capsule', 'timecapsule', 'photo', 'letter'].includes(record.kind) ? record.kind : 'capsule',
+        kind: ['capsule', 'photo', 'letter'].includes(record.kind) ? record.kind : 'capsule',
         albumId: albumIds.has(record.albumId) ? record.albumId : null,
         coverTheme: record.coverTheme ?? null, tapeStyle: record.tapeStyle ?? null,
         letterPaper: record.letterPaper ?? null, letterSeal: record.letterSeal ?? null,

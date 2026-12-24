@@ -10,7 +10,6 @@ import CapsuleStrip from './src/CapsuleStrip';
 import PhotoStripDesigner from './src/PhotoStripDesigner';
 import FlowerStudio from './src/FlowerStudio';
 import { LetterEnvelope, LetterOptions, LetterPaper, getLetterPaper, isLetterLocked } from './src/LetterStationery';
-import { CapsulePod, TimeCapsuleOptions, capsuleOpeningDate, isTimeCapsuleLocked } from './src/TimeCapsule';
 import { createAlbum, deleteAlbum, deleteMemory, deletePhotos, movePhotos, getSetting, listAlbums, listMemories, saveMemory, setSetting } from './src/db';
 import { localDate, parseDay, relationshipCount } from './src/anniversary';
 import { formatDateInput } from './src/dateInput';
@@ -291,7 +290,6 @@ function Main() {
     return () => clearInterval(timer);
   }, []);
   const [editorMode, setEditorMode] = useState('capsule');
-  const [capsuleYears, setCapsuleYears] = useState(5);
   const [items, setItems] = useState([]);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -371,9 +369,7 @@ function Main() {
     } catch { Alert.alert('Could not open backup', 'Choose a valid MemoryCapsule backup file.'); }
   }
   function openEditor(m = null, mode = "capsule") {
-    if (isTimeCapsuleLocked(m, localDate())) return;
     setEditorMode(m?.kind ?? mode);
-    setCapsuleYears(5);
     setEditing(m);
     setTitle(m?.title ?? '');
     setBody(m?.body ?? '');
@@ -487,8 +483,7 @@ function Main() {
         coverTheme: cover, tapeStyle: tape,
         letterPaper: editorMode === 'letter' ? letterPaper : null,
         letterSeal: editorMode === 'letter' ? letterSeal : null,
-        unlockDate: editorMode === 'letter' ? unlockDate || null : editorMode === 'timecapsule'
-          ? editing?.unlockDate ?? capsuleOpeningDate(today(), capsuleYears) : null,
+        unlockDate: editorMode === 'letter' ? unlockDate || null : null,
         photoWidth: photo?.width || null, photoHeight: photo?.height || null,
         createdAt: editing?.createdAt ?? now, updatedAt: now,
       };
@@ -522,8 +517,8 @@ function Main() {
     ]);
   }
   const anniversaryStats = relationshipCount(anniversary, currentDay);
-  const capsuleCount = items.filter(m => !m.kind || m.kind === 'capsule' || m.kind === 'timecapsule').length;
-  const itemsFor = tab => items.filter(m => tab === 'Photos' ? m.kind === 'photo' && (m.albumId ?? null) === (activeAlbum?.id ?? null) : tab === 'Letters' ? m.kind === 'letter' : !m.kind || m.kind === 'capsule' || m.kind === 'timecapsule');
+  const capsuleCount = items.filter(m => !m.kind || m.kind === 'capsule').length;
+  const itemsFor = tab => items.filter(m => tab === 'Photos' ? m.kind === 'photo' && (m.albumId ?? null) === (activeAlbum?.id ?? null) : tab === 'Letters' ? m.kind === 'letter' : !m.kind || m.kind === 'capsule');
   function endPhotoSelection() {
     setPhotoSelectionMode(false); setSelectedPhotoIds(new Set()); setMoveDialog(false);
   }
@@ -568,16 +563,6 @@ function Main() {
     ]);
   }
   function card(m) {
-    if (m.kind === 'timecapsule') {
-      const locked = isTimeCapsuleLocked(m, currentDay);
-      return <Pressable key={m.id} accessibilityRole="button" onPress={() => { setSelected(m); setScreen('detail'); }}
-        style={[s.card, coverStyle(m.coverTheme)]}>
-        <CapsulePod compact />
-        <Text style={s.eyebrow}>{locked ? 'SEALED TIME CAPSULE' : 'TIME CAPSULE READY'}</Text>
-        <Text style={s.cardTitle}>{m.title || 'Time capsule'}</Text>
-        <Text style={s.link}>{locked ? 'OPENS ' + (m.unlockDate || 'ON UNKNOWN DATE') : 'OPEN CAPSULE →'}</Text>
-      </Pressable>;
-    }
     if (m.kind === 'letter') {
       const locked = isLetterLocked(m, currentDay);
       return <Pressable key={m.id} accessibilityRole="button" onPress={() => { setSelected(m); setScreen('detail'); }}
@@ -611,7 +596,6 @@ function Main() {
             <Text style={s.cardTitle}>{items.filter(m => m.kind === "photo" && (!activeAlbum || m.albumId === activeAlbum.id)).length} {items.filter(m => m.kind === "photo" && (!activeAlbum || m.albumId === activeAlbum.id)).length === 1 ? "photo" : "photos"}</Text>
           </View> : tab === "Letters" ? <View style={s.heroInset}><Text style={s.cardTitle}>{items.filter(m => m.kind === "letter").length} {items.filter(m => m.kind === "letter").length === 1 ? "letter" : "letters"}</Text></View> : <View style={s.heroInset}><Text style={s.eyebrow}>✦ PRESERVED MOMENTS</Text><Text style={s.cardTitle}>{capsuleCount} {capsuleCount === 1 ? "capsule" : "capsules"}</Text></View>}
         </View>
-        {tab === 'Timeline' && <Button label="＋ SEAL A TIME CAPSULE" onPress={() => openEditor(null, 'timecapsule')} tone={C.pink} disabled={!ready} />}
         {tab === 'Timeline' && <AnniversaryCard date={anniversary} stats={anniversaryStats}
           onEdit={() => { setAnniversaryInput(anniversary || localDate()); setAnniversaryDialog(true); }} />}
         {tab === 'Timeline' && <Pressable onPress={() => setBackupDialog(true)} style={s.backupLink}>
@@ -687,10 +671,8 @@ function Main() {
         <Pressable onPress={back}><Text style={s.link}>← BACK</Text></Pressable>
         <View style={s.card}>
           <Text style={s.eyebrow}>✦ PRESERVE A MOMENT</Text>
-          <Text style={s.heroTitle}>{editing ? (editorMode === 'photo' ? 'Edit photo' : editorMode === 'letter' ? 'Edit letter' : editorMode === 'timecapsule' ? 'Edit time capsule' : 'Edit capsule') : editorMode === 'letter' ? 'New letter' : editorMode === 'timecapsule' ? 'New time capsule' : 'New capsule'}</Text>
-          {editorMode === 'timecapsule' && (editing ? <><CapsulePod /><Text style={s.body}>Opened {editing.unlockDate}</Text></> :
-            <TimeCapsuleOptions years={capsuleYears} onYears={setCapsuleYears} day={today()} />)}
-          {(editorMode === 'capsule' || editorMode === 'timecapsule') && <CapsuleDecorationPicker cover={cover} tape={tape} onCover={setCover} onTape={setTape} />}
+          <Text style={s.heroTitle}>{editing ? (editorMode === 'photo' ? 'Edit photo' : editorMode === 'letter' ? 'Edit letter' : 'Edit capsule') : editorMode === 'letter' ? 'New letter' : 'New capsule'}</Text>
+          {editorMode === 'capsule' && <CapsuleDecorationPicker cover={cover} tape={tape} onCover={setCover} onTape={setTape} />}
           <Text style={s.label}>TITLE · OPTIONAL</Text>
           <TextInput style={s.input} value={title} onChangeText={setTitle} placeholder="A moment to remember" placeholderTextColor={C.muted} />
           <Text style={s.label}>DATE · YYYY-MM-DD</Text>
@@ -710,18 +692,13 @@ function Main() {
           <TextInput style={[s.input, s.letterInput]} value={body} onChangeText={setBody} multiline
             textAlignVertical="top" placeholder="Write anything you want to keep…" placeholderTextColor={C.muted} />
           </>}
-          <Button label={busy ? 'SAVING…' : editorMode === 'letter' ? 'SAVE LETTER' : editorMode === 'photo' ? 'SAVE PHOTO' : editorMode === 'timecapsule' && !editing ? 'SEAL TIME CAPSULE' : 'SAVE CAPSULE'} onPress={save} disabled={busy} />
+          <Button label={busy ? 'SAVING…' : editorMode === 'letter' ? 'SAVE LETTER' : editorMode === 'photo' ? 'SAVE PHOTO' : 'SAVE CAPSULE'} onPress={save} disabled={busy} />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>}
     {screen === 'detail' && selected && <ScrollView contentContainerStyle={s.content}>
       <Pressable onPress={() => setScreen('timeline')}><Text style={s.link}>← {collection.toUpperCase()}</Text></Pressable>
-      {isTimeCapsuleLocked(selected, currentDay) ? <View style={[s.card, coverStyle(selected.coverTheme)]}>
-        <CapsulePod />
-        <Text style={s.eyebrow}>SEALED TIME CAPSULE</Text>
-        <Text style={s.heroTitle}>{selected.title || 'Time capsule'}</Text>
-        <Text style={s.body}>This capsule opens on {selected.unlockDate || 'its saved opening date'}.</Text>
-      </View> : selected.kind === 'letter' ? (isLetterLocked(selected, currentDay) ?
+      {selected.kind === 'letter' ? (isLetterLocked(selected, currentDay) ?
         <View style={s.card}>
           <LetterEnvelope paperId={selected.letterPaper} seal={selected.letterSeal || 'Heart'} />
           <Text style={s.heroTitle}>{selected.title || 'Untitled letter'}</Text>
@@ -733,18 +710,17 @@ function Main() {
           <Text selectable style={s.body}>{selected.body}</Text>
         </LetterPaper>) : selected.kind === 'photo' ? <View style={s.plainPhotoDetail}>
         {selected.photoUri ? <Photo uri={selected.photoUri} width={selected.photoWidth} height={selected.photoHeight} /> : null}
-      </View> : <View style={[s.card, (selected.kind === 'capsule' || selected.kind === 'timecapsule') && coverStyle(selected.coverTheme)]}>
-        {(selected.kind === 'capsule' || selected.kind === 'timecapsule') && <WashiTape value={selected.tapeStyle} />}
-        {selected.kind === 'timecapsule' && <CapsulePod />}
-        <Text style={s.eyebrow}>{selected.momentDate} / {selected.kind === 'timecapsule' ? 'TIME CAPSULE' : 'CAPSULE'}</Text>
+      </View> : <View style={[s.card, selected.kind === 'capsule' && coverStyle(selected.coverTheme)]}>
+        {selected.kind === 'capsule' && <WashiTape value={selected.tapeStyle} />}
+        <Text style={s.eyebrow}>{selected.momentDate} / {selected.kind === 'photo' ? 'PHOTO' : selected.kind === 'letter' ? 'LETTER' : 'CAPSULE'}</Text>
         <Text style={s.heroTitle}>{selected.title || (selected.kind === 'letter' ? 'Untitled letter' : 'Untitled moment')}</Text>
         {selected.photoUri ? <FramedPhoto uri={selected.photoUri} width={selected.photoWidth} height={selected.photoHeight} /> : null}
         {selected.tags ? <Text style={s.tag}>{selected.tags}</Text> : null}
         <Text selectable style={s.body}>{selected.body}</Text>
       </View>}
       {selected.kind === "photo" && <Button label="DESIGN PHOTO STRIP" onPress={() => setDesignerVisible(true)} tone={C.mint} />}
-      {selected.kind === "letter" ? (!isLetterLocked(selected, currentDay) && <Button label="SHARE LETTER" onPress={() => shareLetter(selected)} tone={C.mint} />) : selected.kind !== "photo" && !isTimeCapsuleLocked(selected, currentDay) && <Button label="SHARE PHOTO STRIP" onPress={() => setStripVisible(true)} tone={C.mint} />}
-      {selected.kind !== "photo" && !isLetterLocked(selected, currentDay) && !isTimeCapsuleLocked(selected, currentDay) && <Button label={selected.kind === "letter" ? "EDIT LETTER" : selected.kind === 'timecapsule' ? 'EDIT TIME CAPSULE' : "EDIT CAPSULE"} onPress={() => openEditor(selected)} tone={C.lilac} />}
+      {selected.kind === "letter" ? (!isLetterLocked(selected, currentDay) && <Button label="SHARE LETTER" onPress={() => shareLetter(selected)} tone={C.mint} />) : selected.kind !== "photo" && <Button label="SHARE PHOTO STRIP" onPress={() => setStripVisible(true)} tone={C.mint} />}
+      {selected.kind !== "photo" && !isLetterLocked(selected, currentDay) && <Button label={selected.kind === "letter" ? "EDIT LETTER" : "EDIT CAPSULE"} onPress={() => openEditor(selected)} tone={C.lilac} />}
       <Button label={selected.kind === "photo" ? "REMOVE PHOTO" : selected.kind === "letter" ? "REMOVE LETTER" : "REMOVE CAPSULE"} onPress={() => confirmDelete(selected)} />
     </ScrollView>}
     {screen === 'timeline' && collection === 'Photos' && !photoSelectionMode && <View style={s.floatingArea}>
