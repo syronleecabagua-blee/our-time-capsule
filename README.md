@@ -63,3 +63,11 @@ Set your relationship start date on Timeline. The counter shows elapsed years, m
 Open Local Backup & Restore on Timeline. Export a JSON backup and save it using the phone share menu. The file includes photos, albums, capsules, letters and the anniversary date. It contains readable personal content, so keep it in a private location.
 
 To restore, choose the backup file. Existing records with matching IDs are kept; new records are added. The current anniversary date is kept if one is already set. Large libraries may require more memory and storage.
+
+## Capsule decoration
+
+When creating or editing a capsule, choose a pastel cover and optional pixel washi tape. The preview updates immediately. Decorations appear on capsule cards and details and are included in local backups.
+
+## Photo Strip Studio
+
+Open a standalone photo and tap Design Photo Strip. Choose up to three library photos, a pastel color, a pixel or dot pattern, and an optional caption. Share the preview as a PNG. The original photos remain unchanged.

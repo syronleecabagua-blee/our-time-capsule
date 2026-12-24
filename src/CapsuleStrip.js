@@ -93,9 +93,9 @@ export default function CapsuleStrip({ visible, memory, onClose }) {
   </Modal>;
 }
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#FFF7F0', padding: 18, paddingTop: 42, gap: 10 },
+  screen: { flex: 1, backgroundColor: '#FFF7F0', padding: 12, paddingTop: 32, gap: 6},
   heading: { fontFamily: 'monospace', fontSize: 22, fontWeight: '800', color: '#493A42', textAlign: 'center' },
-  scroll: { alignItems: 'center', paddingVertical: 12 },
+  scroll: { alignItems: 'center', paddingVertical: 7},
   strip: { width: 260, backgroundColor: '#E9B8C7', borderWidth: 3, borderColor: '#80576B', padding: 10, gap: 10 },
   brand: { textAlign: 'center', color: '#654758', fontFamily: 'monospace', fontWeight: '800', fontSize: 12, letterSpacing: 1 },
   photoFrame: { width: '100%', backgroundColor: '#FFFCF8', borderWidth: 2, borderColor: '#80576B', overflow: 'hidden' },
@@ -105,7 +105,7 @@ const s = StyleSheet.create({
   meta: { fontFamily: 'monospace', fontSize: 11, color: '#70558F' },
   letter: { fontSize: 14, lineHeight: 20, color: '#493A42' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
-  control: { backgroundColor: '#E9DDF8', borderWidth: 2, borderColor: '#D8BAC4', padding: 11, alignItems: 'center' },
+  control: { backgroundColor: '#E9DDF8', borderWidth: 2, borderColor: '#D8BAC4', padding: 8, alignItems: 'center' },
   controlText: { fontFamily: 'monospace', fontWeight: '800', color: '#493A42' },
   hint: { fontSize: 12, textAlign: 'center', color: '#806D75' },
 });

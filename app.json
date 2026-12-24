@@ -4,9 +4,14 @@
     "slug": "memory-capsule",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/memorycapsule-icon.png",
     "userInterfaceStyle": "light",
     "android": {
-      "package": "com.memorycapsule.app"
+      "package": "com.memorycapsule.app",
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       [
@@ -14,7 +19,15 @@
         {
           "photosPermission": "Allow MemoryCapsule to select photos for your capsules."
         }
-      ]
-    ]
+      ],
+      "expo-sharing",
+      "expo-sqlite"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "4bc0d2dc-20dd-4169-b5e0-cee187d7802a"
+      }
+    },
+    "owner": "jowleebii"
   }
 }
